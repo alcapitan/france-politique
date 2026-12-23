@@ -4,6 +4,14 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 
 Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [Gestionnaire de version sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- **Photos officielles des députés** :
+  - Ajout du helper `an.PhotoURL(uid, legislature)` (`internal/an/photo.go`) et de ses tests unitaires (`internal/an/photo_test.go`), utilisant les portraits statiques de `assemblee-nationale.fr` compatibles avec les législatures 14 à 17.
+  - Exposition du champ `photo_url` dans les réponses API : `GET /v0/deputes`, `GET /v0/acteurs/{uid}`, `GET /v0/organes/{uid}` (membres) et `GET /v0/stats/classements`.
+  - Affichage des avatars (avec chargement paresseux et fallback automatique sur les initiales) dans les cartes de députés, la fiche détaillée (drawer), les classements et la table des membres d'un groupe.
+
 ## [0.2.0] - 2026-12-23
 
 ### Ajouté

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/france-politique/api/internal/an"
 	"github.com/france-politique/api/internal/db/sqlc"
 	"github.com/jackc/pgx/v5"
 )
@@ -79,10 +80,14 @@ func RegisterStats(api huma.API, q *sqlc.Queries) {
 		GroupeUID   string `query:"groupe_uid" example:"PO845413" doc:"Optionnel : code d'un groupe politique (PO...) pour ne classer que les députés de ce groupe. Laissez vide pour toute l'Assemblée."`
 		Limit       int    `query:"limit" default:"50" minimum:"1" maximum:"200" doc:"Combien de députés afficher dans le classement (entre 1 et 200, par défaut 50)."`
 	}
+	type ClassementItem struct {
+		sqlc.ListClassementParticipationRow
+		PhotoURL string `json:"photo_url,omitempty" doc:"URL de la photo officielle du député sur assemblee-nationale.fr."`
+	}
 	type ClassementOutput struct {
 		Body struct {
-			Metrique string                                `json:"metrique" doc:"Critère utilisé pour le tri ('participation' ou 'loyaute')."`
-			Data     []sqlc.ListClassementParticipationRow `json:"data" doc:"Députés classés du taux le plus élevé au plus faible."`
+			Metrique string           `json:"metrique" doc:"Critère utilisé pour le tri ('participation' ou 'loyaute')."`
+			Data     []ClassementItem `json:"data" doc:"Députés classés du taux le plus élevé au plus faible."`
 		}
 	}
 	huma.Register(api, huma.Operation{
@@ -105,9 +110,12 @@ func RegisterStats(api huma.API, q *sqlc.Queries) {
 			if err != nil {
 				return nil, huma.Error500InternalServerError("database error", err)
 			}
-			res := make([]sqlc.ListClassementParticipationRow, len(rows))
+			res := make([]ClassementItem, len(rows))
 			for i, r := range rows {
-				res[i] = sqlc.ListClassementParticipationRow(r)
+				res[i] = ClassementItem{
+					ListClassementParticipationRow: sqlc.ListClassementParticipationRow(r),
+					PhotoURL:                       an.PhotoURL(r.ActeurUid, int16(in.Legislature)),
+				}
 			}
 			out.Body.Data = res
 			return out, nil
@@ -120,7 +128,14 @@ func RegisterStats(api huma.API, q *sqlc.Queries) {
 		if err != nil {
 			return nil, huma.Error500InternalServerError("database error", err)
 		}
-		out.Body.Data = rows
+		res := make([]ClassementItem, len(rows))
+		for i, r := range rows {
+			res[i] = ClassementItem{
+				ListClassementParticipationRow: r,
+				PhotoURL:                       an.PhotoURL(r.ActeurUid, int16(in.Legislature)),
+			}
+		}
+		out.Body.Data = res
 		return out, nil
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/france-politique/api/internal/an"
 	"github.com/france-politique/api/internal/db/sqlc"
 	"github.com/jackc/pgx/v5"
 )
@@ -54,10 +55,14 @@ func RegisterCore(api huma.API, q *sqlc.Queries) {
 		Cursor      string `query:"cursor" example:"PA842105" doc:"Page suivante : laissez vide pour la 1re page, puis copiez-collez ici la valeur 'next_cursor' affichée à la fin de la réponse précédente."`
 		Limit       int    `query:"limit" default:"50" minimum:"1" maximum:"200" doc:"Combien de députés afficher dans la réponse (entre 1 et 200, par défaut 50)."`
 	}
+	type DeputeItem struct {
+		sqlc.ListDeputesRow
+		PhotoURL string `json:"photo_url,omitempty" doc:"URL de la photo officielle du député sur assemblee-nationale.fr."`
+	}
 	type ListDeputesOutput struct {
 		Body struct {
-			Data       []sqlc.ListDeputesRow `json:"data" doc:"Liste des députés correspondant à votre recherche (avec leur code uid, nom, département, circonscription et groupe politique)."`
-			NextCursor *string               `json:"next_cursor,omitempty" doc:"Code à recopier dans le paramètre 'cursor' pour obtenir la page suivante. Absent s'il n'y a plus d'autres résultats."`
+			Data       []DeputeItem `json:"data" doc:"Liste des députés correspondant à votre recherche (avec leur code uid, nom, département, circonscription, groupe politique et photo officielle)."`
+			NextCursor *string      `json:"next_cursor,omitempty" doc:"Code à recopier dans le paramètre 'cursor' pour obtenir la page suivante. Absent s'il n'y a plus d'autres résultats."`
 		}
 	}
 	huma.Register(api, huma.Operation{
@@ -90,7 +95,20 @@ func RegisterCore(api huma.API, q *sqlc.Queries) {
 			return nil, huma.Error500InternalServerError("database error", err)
 		}
 		out := &ListDeputesOutput{}
-		out.Body.Data = rows
+		items := make([]DeputeItem, len(rows))
+		for i, r := range rows {
+			var leg int16
+			if r.Legislature != nil {
+				leg = *r.Legislature
+			} else if in.Legislature > 0 {
+				leg = int16(in.Legislature)
+			}
+			items[i] = DeputeItem{
+				ListDeputesRow: r,
+				PhotoURL:       an.PhotoURL(r.Uid, leg),
+			}
+		}
+		out.Body.Data = items
 		if int32(len(rows)) == limit {
 			last := rows[len(rows)-1].Uid
 			out.Body.NextCursor = &last
@@ -102,9 +120,13 @@ func RegisterCore(api huma.API, q *sqlc.Queries) {
 	type ActeurUIDInput struct {
 		UID string `path:"uid" example:"PA842105" doc:"Code d'identification de la personne (commence par 'PA', ex : PA842105 pour Raphaël Arnault). Trouvez ce code en cherchant le nom sur /v0/deputes?q=Nom."`
 	}
+	type ActeurItem struct {
+		sqlc.GetActeurByUIDRow
+		PhotoURL string `json:"photo_url,omitempty" doc:"URL de la photo officielle du député sur assemblee-nationale.fr."`
+	}
 	type ActeurDetailOutput struct {
 		Body struct {
-			Acteur   sqlc.GetActeurByUIDRow       `json:"acteur" doc:"Informations personnelles : civilité, prénom, nom, date/lieu de naissance, profession et lien vers sa déclaration de patrimoine (HATVP)."`
+			Acteur   ActeurItem                   `json:"acteur" doc:"Informations personnelles : civilité, prénom, nom, date/lieu de naissance, profession, photo officielle et lien vers sa déclaration de patrimoine (HATVP)."`
 			Adresses []sqlc.ListActeurAdressesRow `json:"adresses" doc:"Coordonnées publiques : e-mail officiel, site web, comptes réseaux sociaux et permanences."`
 			Mandats  []sqlc.ListActeurMandatsRow  `json:"mandats" doc:"Historique de toutes ses fonctions : mandats de député, appartenance à un groupe politique, commissions, missions et délégations."`
 		}
@@ -132,8 +154,17 @@ func RegisterCore(api huma.API, q *sqlc.Queries) {
 		if err != nil {
 			return nil, huma.Error500InternalServerError("database error", err)
 		}
+		var photoLeg int16
+		for _, m := range mandats {
+			if m.TypeOrgane == "ASSEMBLEE" && m.Legislature != nil && *m.Legislature > photoLeg {
+				photoLeg = *m.Legislature
+			}
+		}
 		out := &ActeurDetailOutput{}
-		out.Body.Acteur = act
+		out.Body.Acteur = ActeurItem{
+			GetActeurByUIDRow: act,
+			PhotoURL:          an.PhotoURL(act.Uid, photoLeg),
+		}
 		out.Body.Adresses = adrs
 		out.Body.Mandats = mandats
 		return out, nil
@@ -299,10 +330,14 @@ func RegisterCore(api huma.API, q *sqlc.Queries) {
 	type OrganeUIDInput struct {
 		UID string `path:"uid" example:"PO845413" doc:"Code d'identification du groupe ou de la commission (commence par 'PO', ex : PO845413 pour LFI-NFP). Trouvez ce code sur /v0/groupes ou /v0/organes."`
 	}
+	type OrganeMembreItem struct {
+		sqlc.ListOrganeMembresRow
+		PhotoURL string `json:"photo_url,omitempty" doc:"URL de la photo officielle du membre sur assemblee-nationale.fr."`
+	}
 	type OrganeDetailOutput struct {
 		Body struct {
-			Organe  sqlc.GetOrganeByUIDRow      `json:"organe" doc:"Informations générales sur le groupe ou la commission (nom, sigle, couleur, dates de début et de fin)."`
-			Membres []sqlc.ListOrganeMembresRow `json:"membres" doc:"Liste des membres (président, vice-présidents, membres) actuels et passés."`
+			Organe  sqlc.GetOrganeByUIDRow `json:"organe" doc:"Informations générales sur le groupe ou la commission (nom, sigle, couleur, dates de début et de fin)."`
+			Membres []OrganeMembreItem     `json:"membres" doc:"Liste des membres (président, vice-présidents, membres) actuels et passés."`
 		}
 	}
 	huma.Register(api, huma.Operation{
@@ -324,9 +359,20 @@ func RegisterCore(api huma.API, q *sqlc.Queries) {
 		if err != nil {
 			return nil, huma.Error500InternalServerError("database error", err)
 		}
+		var orgLeg int16
+		if org.Legislature != nil {
+			orgLeg = *org.Legislature
+		}
+		items := make([]OrganeMembreItem, len(membres))
+		for i, m := range membres {
+			items[i] = OrganeMembreItem{
+				ListOrganeMembresRow: m,
+				PhotoURL:             an.PhotoURL(m.Uid, orgLeg),
+			}
+		}
 		out := &OrganeDetailOutput{}
 		out.Body.Organe = org
-		out.Body.Membres = membres
+		out.Body.Membres = items
 		return out, nil
 	})
 

@@ -672,10 +672,83 @@ a:hover {
 
 .depute-card-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+}
+.depute-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.depute-avatar {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+.depute-avatar-sm {
+  width: 28px;
+  height: 28px;
+  font-size: 0.68rem;
+}
+.depute-avatar-md {
+  width: 44px;
+  height: 44px;
+  font-size: 0.85rem;
+}
+.depute-avatar-lg {
+  width: 76px;
+  height: 76px;
+  font-size: 1.35rem;
+  border-width: 2px;
+}
+.depute-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  display: block;
+}
+.depute-avatar-initials {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.depute-avatar.is-fallback .depute-avatar-img {
+  display: none;
+}
+.depute-avatar.is-fallback .depute-avatar-initials {
+  display: flex;
+}
+.depute-drawer-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.depute-drawer-hero-info {
+  flex: 1;
+  min-width: 0;
+}
+.depute-person-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .depute-name {
   font-size: 1.03rem;

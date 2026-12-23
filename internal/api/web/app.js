@@ -53,6 +53,30 @@
     return `${Number(v).toFixed(1).replace(".", ",")} %`;
   }
 
+  function deputeInitials(prenom, nom) {
+    const a = (prenom || "").trim().charAt(0);
+    const b = (nom || "").trim().charAt(0);
+    return (a + b).toUpperCase() || "?";
+  }
+
+  function deputeAvatar(photoUrl, prenom, nom, size = "md") {
+    const initials = esc(deputeInitials(prenom, nom));
+    const cls = `depute-avatar depute-avatar-${size}`;
+    if (!photoUrl) {
+      return `<span class="${cls} is-fallback" aria-hidden="true"><span class="depute-avatar-initials">${initials}</span></span>`;
+    }
+    const alt = esc(`Photo de ${(prenom || "").trim()} ${(nom || "").trim()}`.trim());
+    return `<span class="${cls}"><img class="depute-avatar-img" src="${esc(photoUrl)}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /><span class="depute-avatar-initials" aria-hidden="true">${initials}</span></span>`;
+  }
+
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (img && img.tagName === "IMG" && img.classList.contains("depute-avatar-img")) {
+      const wrap = img.closest(".depute-avatar");
+      if (wrap) wrap.classList.add("is-fallback");
+    }
+  }, true);
+
   function toast(msg) {
     const el = $("#toast");
     el.textContent = msg;
@@ -252,16 +276,21 @@
 
       const html = `
         <div class="card" style="margin-bottom:14px">
-          <div class="meta-row" style="margin-bottom:8px">
-            <span class="code-inline">${esc(act.uid)}</span>
-            ${gpMandat ? `<span class="group-badge">${esc(gpMandat.organe_abrev || gpMandat.organe_libelle || "Groupe")}</span>` : ""}
-            ${depMandat && depMandat.departement ? `<span>${esc(depMandat.departement)}${depMandat.num_circo ? ` (${esc(depMandat.num_circo)}e circo.)` : ""}</span>` : ""}
-            ${depMandat && !depMandat.date_fin ? `<span class="badge badge-adopte">En fonction</span>` : ""}
-          </div>
-          <div class="depute-meta">
-            ${act.profession ? `<div><strong>Profession :</strong> ${esc(act.profession)}</div>` : ""}
-            ${act.date_naissance ? `<div><strong>Naissance :</strong> ${fmtDate(act.date_naissance)}${act.ville_naissance ? ` à ${esc(act.ville_naissance)}` : ""}</div>` : ""}
-            ${depMandat && depMandat.place_hemicycle ? `<div><strong>Place dans l'hémicycle :</strong> n° ${esc(depMandat.place_hemicycle)}</div>` : ""}
+          <div class="depute-drawer-hero">
+            ${deputeAvatar(act.photo_url, act.prenom, act.nom, "lg")}
+            <div class="depute-drawer-hero-info">
+              <div class="meta-row" style="margin-bottom:8px">
+                <span class="code-inline">${esc(act.uid)}</span>
+                ${gpMandat ? `<span class="group-badge">${esc(gpMandat.organe_abrev || gpMandat.organe_libelle || "Groupe")}</span>` : ""}
+                ${depMandat && depMandat.departement ? `<span>${esc(depMandat.departement)}${depMandat.num_circo ? ` (${esc(depMandat.num_circo)}e circo.)` : ""}</span>` : ""}
+                ${depMandat && !depMandat.date_fin ? `<span class="badge badge-adopte">En fonction</span>` : ""}
+              </div>
+              <div class="depute-meta">
+                ${act.profession ? `<div><strong>Profession :</strong> ${esc(act.profession)}</div>` : ""}
+                ${act.date_naissance ? `<div><strong>Naissance :</strong> ${fmtDate(act.date_naissance)}${act.ville_naissance ? ` à ${esc(act.ville_naissance)}` : ""}</div>` : ""}
+                ${depMandat && depMandat.place_hemicycle ? `<div><strong>Place dans l'hémicycle :</strong> n° ${esc(depMandat.place_hemicycle)}</div>` : ""}
+              </div>
+            </div>
           </div>
           <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
             ${act.uri_hatvp ? `<a class="chip" href="${esc(act.uri_hatvp)}" target="_blank" rel="noopener">Déclaration HATVP ↗</a>` : ""}
@@ -769,9 +798,9 @@
           ${rows.length ? rows.map((r, i) => {
             const val = d.rankMetrique === "loyaute" ? r.taux_loyaute : r.taux_participation;
             return `
-              <div class="meter-row" style="grid-template-columns:36px minmax(140px,240px) 1fr 72px;cursor:pointer" data-open-depute="${esc(r.acteur_uid)}">
+              <div class="meter-row" style="grid-template-columns:36px minmax(170px,270px) 1fr 72px;cursor:pointer" data-open-depute="${esc(r.acteur_uid)}">
                 <span style="color:var(--ink-soft);font-weight:700">#${i + 1}</span>
-                <span><strong>${esc(r.prenom)} ${esc(r.nom)}</strong> <span style="color:var(--ink-muted);font-size:0.8rem">${esc(r.groupe_abrev || "")}</span></span>
+                <span class="depute-person-cell">${deputeAvatar(r.photo_url, r.prenom, r.nom, "sm")}<span><strong>${esc(r.prenom)} ${esc(r.nom)}</strong> <span style="color:var(--ink-muted);font-size:0.8rem">${esc(r.groupe_abrev || "")}</span></span></span>
                 <div class="meter-track"><div class="meter-fill" style="width:${Math.min(100, val || 0)}%;${d.rankMetrique === "loyaute" ? "background:#0f766e" : ""}"></div></div>
                 <span class="meter-val">${fmtPct(val)}</span>
               </div>
@@ -816,7 +845,10 @@
           ${d.items.map((p) => `
             <article class="card card-clickable" data-open-depute="${esc(p.uid)}">
               <div class="depute-card-top">
-                <div class="depute-name">${esc(p.prenom)} ${esc(p.nom)}</div>
+                <div class="depute-identity">
+                  ${deputeAvatar(p.photo_url, p.prenom, p.nom, "md")}
+                  <div class="depute-name">${esc(p.prenom)} ${esc(p.nom)}</div>
+                </div>
                 ${p.groupe_abrev ? `<span class="group-badge"><span class="group-dot" style="background:${safeColor(p.groupe_couleur)}"></span>${esc(p.groupe_abrev)}</span>` : ""}
               </div>
               <div class="depute-meta">
@@ -1057,7 +1089,7 @@
                 <tbody>
                   ${(actifs.length ? actifs : membres).slice(0, 120).map((m) => `
                     <tr style="cursor:pointer" data-open-depute="${esc(m.uid)}">
-                      <td><strong>${esc(m.prenom)} ${esc(m.nom)}</strong></td>
+                      <td><div class="depute-person-cell">${deputeAvatar(m.photo_url, m.prenom, m.nom, "sm")}<strong>${esc(m.prenom)} ${esc(m.nom)}</strong></div></td>
                       <td style="color:var(--ink-muted)">${esc(m.lib_qualite || "Membre")}</td>
                     </tr>
                   `).join("")}
