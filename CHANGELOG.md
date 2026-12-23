@@ -4,7 +4,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 
 Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [Gestionnaire de version sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.3.0] - 2026-12-23
 
 ### Ajouté
 - **Photos officielles des députés** :

@@ -46,7 +46,7 @@ func NewRouter(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) http.Handler
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	humaCfg := huma.DefaultConfig("France Politique API", "0.2.0")
+	humaCfg := huma.DefaultConfig("France Politique API", "0.3.0")
 	humaCfg.Info.Description = `API publique et gratuite permettant de consulter simplement les données officielles de l'Assemblée nationale ([data.assemblee-nationale.fr](https://data.assemblee-nationale.fr)) : députés, groupes politiques, votes, lois, amendements, questions au gouvernement et débats.
 
 ### Mode d'emploi rapide (même sans être expert en politique ni en informatique)
