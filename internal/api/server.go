@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/france-politique/api/internal/api/handlers"
 	"github.com/france-politique/api/internal/api/middleware"
+	"github.com/france-politique/api/internal/api/web"
 	"github.com/france-politique/api/internal/db/sqlc"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
@@ -33,6 +34,9 @@ func NewRouter(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) http.Handler
 	cache := middleware.NewResponseCache(2000, cfg.CacheTTL)
 	r.Use(cache.Middleware)
 
+	r.Get("/", web.IndexHandler())
+	r.Handle("/assets/*", web.AssetsHandler())
+
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
 			http.Error(w, `{"status":"degraded"}`, http.StatusServiceUnavailable)
@@ -42,7 +46,7 @@ func NewRouter(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) http.Handler
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	humaCfg := huma.DefaultConfig("France Politique API", "0.1.0")
+	humaCfg := huma.DefaultConfig("France Politique API", "0.2.0")
 	humaCfg.Info.Description = `API publique et gratuite permettant de consulter simplement les données officielles de l'Assemblée nationale ([data.assemblee-nationale.fr](https://data.assemblee-nationale.fr)) : députés, groupes politiques, votes, lois, amendements, questions au gouvernement et débats.
 
 ### Mode d'emploi rapide (même sans être expert en politique ni en informatique)

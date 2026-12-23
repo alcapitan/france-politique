@@ -54,6 +54,19 @@ func TestAPIEndpointsIntegration(t *testing.T) {
 		}
 	}
 
+	// Verify embedded web UI assets are served
+	for _, asset := range []string{"/", "/assets/styles.css", "/assets/app.js"} {
+		req := httptest.NewRequest(http.MethodGet, asset, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s returned %d: %s", asset, rec.Code, rec.Body.String())
+		}
+		if rec.Body.Len() == 0 {
+			t.Fatalf("GET %s returned empty body", asset)
+		}
+	}
+
 	// Verify Cache HIT + ETag 304 Not Modified
 	req1 := httptest.NewRequest(http.MethodGet, "/v0/groupes?legislature=17", nil)
 	rec1 := httptest.NewRecorder()

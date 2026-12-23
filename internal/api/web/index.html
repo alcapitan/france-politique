@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>France Politique — Explorer l'Assemblée nationale simplement</title>
+  <meta name="description" content="Interface simple et pédagogique pour explorer les députés, votes, lois, groupes politiques et débats de l'Assemblée nationale, et tester l'API REST France Politique." />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#accueil" class="brand" id="brand-link">
+        <span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-text">
+          <strong>France Politique</strong>
+          <small>L'Assemblée nationale en clair</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a href="#accueil" data-route="accueil">Accueil</a>
+        <a href="#deputes" data-route="deputes">Députés</a>
+        <a href="#votes" data-route="votes">Votes</a>
+        <a href="#lois" data-route="lois">Lois</a>
+        <a href="#groupes" data-route="groupes">Groupes</a>
+        <a href="#debats" data-route="debats">Questions &amp; Débats</a>
+        <a href="#api" data-route="api" class="nav-api">Testeur API</a>
+      </nav>
+
+      <div class="header-controls">
+        <label class="sr-only" for="legislature-select">Législature</label>
+        <select id="legislature-select" class="ctrl-select" title="Choisir la période de l'Assemblée nationale">
+          <option value="17" selected>17e (2024–)</option>
+          <option value="16">16e (2022–2024)</option>
+          <option value="15">15e (2017–2022)</option>
+          <option value="14">14e (2012–2017)</option>
+          <option value="0">Toutes</option>
+        </select>
+
+        <button type="button" id="env-btn" class="env-pill" title="Changer le serveur API cible">
+          <span class="status-dot" id="api-status-dot"></span>
+          <span id="env-label">API</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="env-popover" class="env-popover hidden" role="dialog" aria-label="Configurer le serveur API">
+      <div class="env-popover-title">Serveur API cible</div>
+      <div class="env-options">
+        <button type="button" class="env-opt" data-env="same">Même origine (auto)</button>
+        <button type="button" class="env-opt" data-env="https://france-politique.alcapitan.me">Production (france-politique.alcapitan.me)</button>
+        <button type="button" class="env-opt" data-env="http://localhost:8080">Local (http://localhost:8080)</button>
+      </div>
+      <div class="env-custom">
+        <input type="url" id="env-custom-input" placeholder="https://mon-serveur.fr" />
+        <button type="button" id="env-custom-apply" class="btn btn-primary btn-sm">OK</button>
+      </div>
+      <div class="env-meta" id="env-meta">Vérification…</div>
+    </div>
+  </header>
+
+  <main id="app" class="container" tabindex="-1">
+    <div class="loading-block">Chargement de l'interface…</div>
+  </main>
+
+  <!-- Slide-over detail drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-kicker" id="drawer-kicker"></div>
+        <h2 id="drawer-title">Détails</h2>
+      </div>
+      <button type="button" id="drawer-close" class="icon-btn" aria-label="Fermer le panneau">&times;</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        Données officielles publiques de <a href="https://data.assemblee-nationale.fr" target="_blank" rel="noopener">data.assemblee-nationale.fr</a>.
+      </div>
+      <div class="footer-links">
+        <a href="/docs" target="_blank" rel="noopener">Documentation OpenAPI 3.1</a>
+        <a href="/openapi.json" target="_blank" rel="noopener">openapi.json</a>
+        <a href="#api">Tester l'API</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
