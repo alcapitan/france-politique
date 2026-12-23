@@ -67,6 +67,7 @@ func NewRouter(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) http.Handler
 	handlers.RegisterCore(api, q)
 	handlers.RegisterStats(api, q)
 	handlers.RegisterExtended(api, pool)
+	handlers.RegisterGeo(api)
 
 	return r
 }

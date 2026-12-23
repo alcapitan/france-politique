@@ -39,6 +39,8 @@ func TestAPIEndpointsIntegration(t *testing.T) {
 		"/v0/dossiers?legislature=17&limit=5",
 		"/v0/stats/classements?legislature=17&metrique=participation&limit=5",
 		"/v0/stats/classements?legislature=17&metrique=loyaute&limit=5",
+		"/v0/geo/france",
+		"/v0/geo/circonscriptions/84/1",
 	}
 
 	for _, ep := range endpoints {

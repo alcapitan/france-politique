@@ -11,6 +11,11 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
   - Ajout du helper `an.PhotoURL(uid, legislature)` (`internal/an/photo.go`) et de ses tests unitaires (`internal/an/photo_test.go`), utilisant les portraits statiques de `assemblee-nationale.fr` compatibles avec les législatures 14 à 17.
   - Exposition du champ `photo_url` dans les réponses API : `GET /v0/deputes`, `GET /v0/acteurs/{uid}`, `GET /v0/organes/{uid}` (membres) et `GET /v0/stats/classements`.
   - Affichage des avatars (avec chargement paresseux et fallback automatique sur les initiales) dans les cartes de députés, la fiche détaillée (drawer), les classements et la table des membres d'un groupe.
+- **Cartographie territoriale et communes sur la fiche député** :
+  - Package embarqué `internal/api/geo` (`go:embed`, `~682 Ko`) regroupant les contours SVG simplifiés des 101 départements (métropole + encarts DROM), les contours des circonscriptions législatives par département et la table des communes des 577 circonscriptions (`data.gouv.fr` / `france-geojson`).
+  - Nouveaux endpoints REST OpenAPI : `GET /v0/geo/france` et `GET /v0/geo/circonscriptions/{departement}/{numero}` (`internal/api/handlers/geo.go`, montés dans `internal/api/server.go`).
+  - Section **Territoire** sur la fiche député (drawer) : carte de France avec le département surligné dans la couleur du groupe politique, carte du département avec la circonscription concernée et liste des communes filtrable.
+  - Tests unitaires (`internal/api/geo/geo_test.go`) et couverture d'intégration des routes `/v0/geo/*` dans `internal/api/server_test.go`.
 
 ## [0.2.0] - 2026-12-23
 

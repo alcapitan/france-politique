@@ -14,6 +14,8 @@
     legislature: localStorage.getItem("fp_leg") || "17",
     route: "accueil",
     groupesCache: new Map(), // legislature -> array
+    franceGeoCache: null,
+    circoGeoCache: new Map(), // `${dept}-${circo}` -> object
     deputes: { q: "", departement: "", groupe_uid: "", actif: "true", cursor: null, items: [], loading: false, showRanking: false, rankMetrique: "participation" },
     votes: { q: "", sort_code: "", cursor: null, items: [], loading: false },
     lois: { q: "", cursor: null, items: [], loading: false },
@@ -251,15 +253,156 @@
     document.body.style.overflow = "";
   }
 
+  async function loadFranceGeo() {
+    if (state.franceGeoCache) return state.franceGeoCache;
+    const { data } = await apiGet("/v0/geo/france");
+    state.franceGeoCache = data;
+    return data;
+  }
+
+  async function loadCircoGeo(dept, circo) {
+    const key = `${dept}-${circo}`;
+    if (state.circoGeoCache.has(key)) return state.circoGeoCache.get(key);
+    const { data } = await apiGet(`/v0/geo/circonscriptions/${encodeURIComponent(dept)}/${encodeURIComponent(circo)}`);
+    state.circoGeoCache.set(key, data);
+    return data;
+  }
+
+  function renderFranceMapSvg(franceGeo, activeDeptCode) {
+    if (!franceGeo || !Array.isArray(franceGeo.depts)) return "";
+    const target = String(activeDeptCode || "").toUpperCase();
+    const insets = franceGeo.depts
+      .filter((d) => Array.isArray(d.inset) && d.inset.length === 4)
+      .map((d) => `<rect class="geo-inset-rect" x="${d.inset[0]}" y="${d.inset[1]}" width="${d.inset[2]}" height="${d.inset[3]}" />`)
+      .join("");
+    const paths = franceGeo.depts
+      .map((d) => {
+        const active = d.code.toUpperCase() === target;
+        return `<path class="geo-dept-path${active ? " is-active" : ""}" d="${d.d}"><title>${esc(d.nom)} (${esc(d.code)})</title></path>`;
+      })
+      .join("");
+    return `<svg class="geo-svg" viewBox="${esc(franceGeo.viewBox || "0 0 600 612")}" role="img" aria-label="Carte de France mettant en évidence le département ${esc(target)}">${insets}${paths}</svg>`;
+  }
+
+  function renderDeptCircoSvg(circoGeo, activeCircoNum) {
+    if (!circoGeo || !Array.isArray(circoGeo.circonscriptions) || !circoGeo.circonscriptions.length) return "";
+    const target = String(parseInt(activeCircoNum, 10) || activeCircoNum);
+    const paths = circoGeo.circonscriptions
+      .map((c) => {
+        const active = String(c.numero) === target;
+        return `<path class="geo-circo-path${active ? " is-active" : ""}" d="${c.d}"><title>${esc(c.nom || `${c.numero}e circonscription`)}</title></path>`;
+      })
+      .join("");
+    const labels = circoGeo.circonscriptions
+      .map((c) => {
+        const active = String(c.numero) === target;
+        return `<text class="geo-circo-label${active ? " is-active" : ""}" x="${c.cx}" y="${c.cy}">${esc(c.numero)}</text>`;
+      })
+      .join("");
+    return `<svg class="geo-svg" viewBox="${esc(circoGeo.viewBox || "0 0 420 340")}" role="img" aria-label="Carte des circonscriptions du département ${esc(circoGeo.departement_nom || circoGeo.departement_code)}">${paths}${labels}</svg>`;
+  }
+
+  async function loadDeputeGeoCard(deptCode, circoNum, deptLabel, highlightColor) {
+    const card = $("#depute-geo-card");
+    if (!card) return;
+    try {
+      const [franceGeo, circoGeo] = await Promise.all([
+        loadFranceGeo().catch(() => null),
+        loadCircoGeo(deptCode, circoNum).catch(() => null),
+      ]);
+      // Guard if drawer closed or switched to another deputy while loading
+      if (!document.body.contains(card)) return;
+
+      const resolvedDeptCode = (circoGeo && circoGeo.departement_code) || deptCode;
+      const resolvedDeptNom = (circoGeo && circoGeo.departement_nom) || deptLabel || deptCode;
+      const communes = (circoGeo && Array.isArray(circoGeo.communes)) ? circoGeo.communes : [];
+      const showFilter = communes.length > 15;
+      const initialLimit = 60;
+
+      const mapsHtml = `
+        <div class="geo-maps-grid">
+          <div class="geo-map-box">
+            <div class="geo-map-caption">
+              <span>France</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;color:var(--ink)">
+                <span style="width:9px;height:9px;border-radius:2px;background:${highlightColor};display:inline-block"></span>
+                ${esc(resolvedDeptNom)} (${esc(resolvedDeptCode)})
+              </span>
+            </div>
+            ${franceGeo ? renderFranceMapSvg(franceGeo, resolvedDeptCode) : `<div class="depute-meta">Carte indisponible.</div>`}
+          </div>
+          <div class="geo-map-box">
+            <div class="geo-map-caption">
+              <span>${esc(resolvedDeptNom)}</span>
+              <span style="color:var(--ink)">${esc(circoNum)}e circo.</span>
+            </div>
+            ${circoGeo && circoGeo.circonscriptions && circoGeo.circonscriptions.length
+              ? renderDeptCircoSvg(circoGeo, circoNum)
+              : `<div class="depute-meta">Contour détaillé indisponible pour ce territoire.</div>`}
+          </div>
+        </div>
+      `;
+
+      const communesHtml = communes.length ? `
+        <div class="geo-communes-section">
+          <div class="geo-communes-head">
+            <span class="geo-communes-title">Villes de la circonscription (${communes.length})</span>
+            ${showFilter ? `<input type="search" class="geo-communes-filter" id="geo-communes-filter" placeholder="Filtrer une ville…" aria-label="Filtrer les villes de la circonscription" />` : ""}
+          </div>
+          <div class="geo-communes-list" id="geo-communes-list">
+            ${communes.slice(0, initialLimit).map((name) => `<span class="geo-commune-chip">${esc(name)}</span>`).join("")}
+          </div>
+          ${communes.length > initialLimit ? `<div style="margin-top:8px"><button type="button" class="chip" id="geo-communes-more">Afficher les ${communes.length} communes</button></div>` : ""}
+        </div>
+      ` : "";
+
+      card.innerHTML = `
+        <h3>Territoire : ${esc(resolvedDeptNom)} (${esc(circoNum)}e circonscription)</h3>
+        ${mapsHtml}
+        ${communesHtml}
+      `;
+
+      const listEl = $("#geo-communes-list", card);
+      const moreBtn = $("#geo-communes-more", card);
+      const filterInput = $("#geo-communes-filter", card);
+      let expanded = communes.length <= initialLimit;
+
+      const drawCommunes = (query = "") => {
+        if (!listEl) return;
+        const qNorm = query.trim().toLocaleLowerCase("fr");
+        const filtered = qNorm ? communes.filter((n) => n.toLocaleLowerCase("fr").includes(qNorm)) : communes;
+        const visible = (!qNorm && !expanded) ? filtered.slice(0, initialLimit) : filtered;
+        listEl.innerHTML = visible.length
+          ? visible.map((name) => `<span class="geo-commune-chip">${esc(name)}</span>`).join("")
+          : `<span class="depute-meta">Aucune commune ne correspond à « ${esc(query)} ».</span>`;
+        if (moreBtn) moreBtn.style.display = (!qNorm && !expanded && filtered.length > initialLimit) ? "" : "none";
+      };
+
+      if (moreBtn) {
+        moreBtn.addEventListener("click", () => {
+          expanded = true;
+          drawCommunes(filterInput ? filterInput.value : "");
+        });
+      }
+      if (filterInput) {
+        filterInput.addEventListener("input", () => drawCommunes(filterInput.value));
+      }
+    } catch {
+      if (!document.body.contains(card)) return;
+      card.innerHTML = `<h3>Territoire : ${esc(deptLabel || deptCode)} (${esc(circoNum)}e circonscription)</h3><div class="depute-meta">Données cartographiques indisponibles.</div>`;
+    }
+  }
+
   async function openDeputeDrawer(uid) {
     openDrawer("Fiche député", "Chargement…", `<div class="loading-block">Chargement du profil et des statistiques…</div>`);
     const leg = state.legislature === "0" ? "17" : state.legislature;
     try {
-      const [detailRes, statsRes, votesRes, collabRes] = await Promise.all([
+      const [detailRes, statsRes, votesRes, collabRes, groupes] = await Promise.all([
         apiGet(`/v0/acteurs/${encodeURIComponent(uid)}`),
         apiGet(`/v0/deputes/${encodeURIComponent(uid)}/stats`, { legislature: leg }).catch(() => null),
         apiGet(`/v0/deputes/${encodeURIComponent(uid)}/votes`, { legislature: leg, limit: 15 }).catch(() => null),
         apiGet(`/v0/deputes/${encodeURIComponent(uid)}/collaborateurs`).catch(() => null),
+        loadGroupes(leg),
       ]);
 
       const act = detailRes.data.acteur || {};
@@ -272,7 +415,10 @@
       const fullName = `${act.civilite ? act.civilite + " " : ""}${act.prenom || ""} ${act.nom || ""}`.trim();
       const depMandat = mandats.find((m) => m.type_organe === "ASSEMBLEE");
       const gpMandat = mandats.find((m) => m.type_organe === "GP" && !m.date_fin) || mandats.find((m) => m.type_organe === "GP");
+      const gpInfo = gpMandat ? groupes.find((g) => g.uid === gpMandat.organe_uid) : null;
+      const highlightColor = gpInfo && gpInfo.couleur_associee ? safeColor(gpInfo.couleur_associee) : "#1d4ed8";
       const links = adresses.filter((a) => a.val_elec);
+      const hasTerritoire = depMandat && depMandat.num_departement && depMandat.num_circo;
 
       const html = `
         <div class="card" style="margin-bottom:14px">
@@ -297,6 +443,13 @@
             <button type="button" class="chip" data-open-api="get-acteur" data-api-uid="${esc(act.uid)}">Voir en JSON</button>
           </div>
         </div>
+
+        ${hasTerritoire ? `
+          <div class="card" id="depute-geo-card" style="margin-bottom:14px;--geo-color:${highlightColor}">
+            <h3>Territoire : ${esc(depMandat.departement || depMandat.num_departement)} (${esc(depMandat.num_circo)}e circonscription)</h3>
+            <div class="loading-block" style="padding:18px">Chargement des cartes et des communes…</div>
+          </div>
+        ` : ""}
 
         ${stats ? `
           <div class="card" style="margin-bottom:14px">
@@ -378,6 +531,9 @@
       `;
 
       openDrawer("Fiche député", fullName, html);
+      if (hasTerritoire) {
+        loadDeputeGeoCard(depMandat.num_departement, depMandat.num_circo, depMandat.departement, highlightColor);
+      }
     } catch (err) {
       openDrawer("Fiche député", "Erreur", `<div class="error-block">Impossible de charger cette fiche : ${esc(err.message)}</div>`);
     }

@@ -750,6 +750,128 @@ a:hover {
   gap: 8px;
   min-width: 0;
 }
+
+/* Territoire (cartes France / département / communes) */
+.geo-maps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.geo-map-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.geo-map-caption {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.geo-svg {
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  display: block;
+}
+.geo-inset-rect {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1;
+  rx: 4;
+}
+.geo-dept-path {
+  fill: #e2e8f0;
+  stroke: #ffffff;
+  stroke-width: 0.9;
+  transition: fill 0.15s ease;
+}
+.geo-dept-path.is-active {
+  fill: var(--geo-color, var(--accent));
+  stroke: #ffffff;
+  stroke-width: 1.4;
+}
+.geo-circo-path {
+  fill: #e2e8f0;
+  stroke: #ffffff;
+  stroke-width: 1.1;
+  transition: fill 0.15s ease;
+}
+.geo-circo-path.is-active {
+  fill: var(--geo-color, var(--accent));
+  stroke: #0f172a;
+  stroke-width: 1.3;
+}
+.geo-circo-label {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #475569;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.geo-circo-label.is-active {
+  fill: #ffffff;
+  paint-order: stroke;
+  stroke: rgba(15, 23, 42, 0.55);
+  stroke-width: 2.6px;
+  stroke-linejoin: round;
+}
+.geo-communes-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.geo-communes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.geo-communes-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.geo-communes-filter {
+  font-size: 0.8rem;
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  max-width: 190px;
+}
+.geo-communes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.geo-commune-chip {
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+@media (max-width: 560px) {
+  .geo-maps-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .depute-name {
   font-size: 1.03rem;
   font-weight: 700;

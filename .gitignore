@@ -10,7 +10,7 @@
 !.env.example
 
 # Données & temporaires
-data/
+/data/
 tmp/
 *.log
 coverage.*
