@@ -11,6 +11,18 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
   - Ajout du helper `an.PhotoURL(uid, legislature)` (`internal/an/photo.go`) et de ses tests unitaires (`internal/an/photo_test.go`), utilisant les portraits statiques de `assemblee-nationale.fr` compatibles avec les législatures 14 à 17.
   - Exposition du champ `photo_url` dans les réponses API : `GET /v0/deputes`, `GET /v0/acteurs/{uid}`, `GET /v0/organes/{uid}` (membres) et `GET /v0/stats/classements`.
   - Affichage des avatars (avec chargement paresseux et fallback automatique sur les initiales) dans les cartes de députés, la fiche détaillée (drawer), les classements et la table des membres d'un groupe.
+- **Territoire sur la fiche député** :
+  - Nouveaux endpoints géographiques embarqués (`go:embed`, sans dépendance externe) : `GET /v0/geo/france` et `GET /v0/geo/circonscriptions/{departement}/{numero}` (`internal/api/geo/`, `internal/api/handlers/geo.go`).
+  - Affichage d'une carte SVG de France (métropole + encarts DROM) mettant en évidence le département du député dans la couleur de son groupe, d'une carte du département découpée par circonscriptions, et de la liste filtrable des communes de la circonscription.
+- **Comparaisons groupe & Assemblée sur la fiche député** :
+  - Ajout de la requête `GetParticipationMoyennes` (`internal/db/queries/stats.sql`, `sqlc`) calculant les moyennes du groupe politique et de l'Assemblée nationale sur la participation, les amendements, les questions et les prises de parole.
+  - Exposition dans `GET /v0/deputes/{uid}/stats` des champs `groupe_abrev`, `moyenne_groupe_*` et `moyenne_assemblee_*`.
+  - Ajout de repères verticaux (curseurs) sur la barre « Présence aux votes » avec légende chiffrée, et affichage des moyennes groupe / Assemblée dans les cartes Amendements, Questions et Prises de parole.
+- **Commissions et historique** : affichage des commissions en cours (`COMPER`, `CNPS`, `CNPE`, `COMNL`) et de l'historique des mandats terminés dans un bloc dépliable sur la fiche député.
+
+### Modifié
+- **Fiche député — Activité** : suppression de la barre de répartition pour / contre / abstention au profit des repères comparatifs groupe et Assemblée.
+- **Fiche député — Contacts publics** : ajout d'icônes SVG symboliques inline, normalisation des libellés (`Mèl` → `Mail`, `Site internet` → `Site web`, `Twitter` → `X (Twitter)`, `Linkedin` → `LinkedIn`, `Télécopie` → `Fax`, `Url sénateur` → `Fiche Sénat`) et transformation automatique en liens cliquables (`mailto:`, `tel:`, sites web et réseaux sociaux).
 - **Cartographie territoriale et communes sur la fiche député** :
   - Package embarqué `internal/api/geo` (`go:embed`, `~682 Ko`) regroupant les contours SVG simplifiés des 101 départements (métropole + encarts DROM), les contours des circonscriptions législatives par département et la table des communes des 577 circonscriptions (`data.gouv.fr` / `france-geojson`).
   - Nouveaux endpoints REST OpenAPI : `GET /v0/geo/france` et `GET /v0/geo/circonscriptions/{departement}/{numero}` (`internal/api/handlers/geo.go`, montés dans `internal/api/server.go`).
