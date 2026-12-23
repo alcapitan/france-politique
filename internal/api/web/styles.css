@@ -636,16 +636,149 @@ a:hover {
 }
 .meter-row:last-child { border-bottom: none; }
 .meter-track {
+  position: relative;
   height: 12px;
   border-radius: 999px;
   background: var(--surface-alt);
-  overflow: hidden;
+  overflow: visible;
 }
 .meter-fill {
   height: 100%;
   border-radius: 999px;
   background: var(--accent);
   transition: width 0.3s ease;
+}
+.meter-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2.5px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+  pointer-events: auto;
+  z-index: 2;
+}
+.meter-marker-assemblee {
+  background: #334155;
+}
+.meter-marker-groupe {
+  background: var(--marker-color, #d97706);
+}
+.meter-compare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin: -2px 0 6px;
+}
+.meter-compare-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.meter-compare-swatch {
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.kpi-compare {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.kpi-compare strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.comm-item {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.comm-item:last-child {
+  border-bottom: none;
+}
+.comm-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.comm-history-toggle {
+  margin-top: 8px;
+  font-size: 0.84rem;
+}
+.comm-history-toggle > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  user-select: none;
+  padding: 4px 0;
+}
+.contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.contact-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  min-width: 0;
+}
+.contact-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.contact-icon svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+.contact-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.contact-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.contact-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+a.contact-value {
+  color: var(--accent);
+  font-weight: 500;
 }
 .meter-val {
   text-align: right;

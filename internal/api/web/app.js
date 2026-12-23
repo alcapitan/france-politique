@@ -55,6 +55,11 @@
     return `${Number(v).toFixed(1).replace(".", ",")} %`;
   }
 
+  function fmtNum(v) {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+    return Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  }
+
   function deputeInitials(prenom, nom) {
     const a = (prenom || "").trim().charAt(0);
     const b = (nom || "").trim().charAt(0);
@@ -420,6 +425,152 @@
       const links = adresses.filter((a) => a.val_elec);
       const hasTerritoire = depMandat && depMandat.num_departement && depMandat.num_circo;
 
+      const commTypeLabel = (t) => {
+        switch (t) {
+          case "COMPER": return "Permanente";
+          case "CNPS": return "Spéciale";
+          case "CNPE": return "Enquête";
+          case "COMNL": return "Commission";
+          default: return t || "Commission";
+        }
+      };
+      const commMandats = mandats.filter((m) =>
+        m.type_organe === "COMPER" || m.type_organe === "CNPS" || m.type_organe === "CNPE" || m.type_organe === "COMNL"
+      );
+      const commActuelles = commMandats.filter((m) => !m.date_fin);
+      const commHistorique = commMandats.filter((m) => !!m.date_fin);
+      const renderCommItem = (m) => {
+        const label = m.organe_libelle || m.organe_abrev || m.organe_uid;
+        const dates = m.date_fin
+          ? `${m.date_debut ? `Du ${fmtDate(m.date_debut)} ` : ""}au ${fmtDate(m.date_fin)}`
+          : (m.date_debut ? `Depuis le ${fmtDate(m.date_debut)}` : "");
+        return `
+          <div class="comm-item">
+            <div class="comm-title">${esc(label)}</div>
+            <div class="meta-row">
+              <span class="badge ${m.type_organe === "COMPER" ? "badge-blue" : "badge-neutral"}">${esc(commTypeLabel(m.type_organe))}</span>
+              ${m.lib_qualite ? `<span>${esc(m.lib_qualite)}</span>` : ""}
+              ${m.legislature ? `<span>${esc(m.legislature)}e lég.</span>` : ""}
+              ${dates ? `<span>${esc(dates)}</span>` : ""}
+            </div>
+          </div>
+        `;
+      };
+
+      const contactIcons = {
+        mail: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>`,
+        phone: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>`,
+        fax: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>`,
+        web: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>`,
+        x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16"/><path d="M20 4 4 20"/></svg>`,
+        facebook: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9h3V5h-3a4 4 0 0 0-4 4v3H7v4h3v5h4v-5h3l1-4h-4V9a1 1 0 0 1 1-1Z"/></svg>`,
+        instagram: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/></svg>`,
+        linkedin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v5"/><path d="M8 8v.01"/><path d="M12 16v-5"/><path d="M12 13a2 2 0 0 1 4 0v3"/></svg>`,
+      };
+
+      const formatContactItem = (a) => {
+        const raw = (a.val_elec || "").trim();
+        const code = String(a.type_code || "");
+        const lib = (a.type_libelle || "").trim();
+        const libLow = lib.toLocaleLowerCase("fr");
+        const isHttp = /^https?:\/\//i.test(raw);
+        let label = lib || code || "Contact";
+        let icon = contactIcons.web;
+        let href = null;
+        let display = raw;
+        let external = true;
+
+        if (code === "15" || libLow === "mèl" || libLow === "mel" || libLow === "mail" || raw.includes("@") && !raw.startsWith("@") && !raw.includes("/")) {
+          label = "Mail";
+          icon = contactIcons.mail;
+          href = `mailto:${raw}`;
+          external = false;
+        } else if (code === "11" || libLow.includes("téléphone") || libLow.includes("telephone")) {
+          label = "Téléphone";
+          icon = contactIcons.phone;
+          const tel = raw.replace(/[^\d+]/g, "");
+          href = tel ? `tel:${tel}` : null;
+          external = false;
+        } else if (code === "12" || libLow.includes("télécopie") || libLow.includes("fax")) {
+          label = "Fax";
+          icon = contactIcons.fax;
+          href = null;
+          external = false;
+        } else if (code === "24" || libLow.includes("twitter")) {
+          label = "X (Twitter)";
+          icon = contactIcons.x;
+          if (isHttp) {
+            href = raw;
+          } else {
+            const handle = raw.replace(/^[@/]+/, "").replace(/\s+/g, "");
+            if (handle) {
+              href = `https://x.com/${encodeURIComponent(handle)}`;
+              display = `@${handle}`;
+            }
+          }
+        } else if (code === "25" || libLow.includes("facebook")) {
+          label = "Facebook";
+          icon = contactIcons.facebook;
+          if (isHttp) {
+            href = raw;
+          } else {
+            const path = raw.replace(/^\/+/, "");
+            if (path) {
+              href = `https://www.facebook.com/${path.split("/").map(encodeURIComponent).join("/")}`;
+              display = path;
+            }
+          }
+        } else if (code === "29" || libLow.includes("instagram")) {
+          label = "Instagram";
+          icon = contactIcons.instagram;
+          if (isHttp) {
+            href = raw;
+          } else {
+            const handle = raw.replace(/^[@/]+/, "").replace(/\s+/g, "");
+            if (handle) {
+              href = `https://www.instagram.com/${encodeURIComponent(handle)}`;
+              display = `@${handle}`;
+            }
+          }
+        } else if (code === "30" || libLow.includes("linkedin")) {
+          label = "LinkedIn";
+          icon = contactIcons.linkedin;
+          if (isHttp) {
+            href = raw;
+          } else {
+            const path = raw.replace(/^\/+/, "").replace(/^in\/@?/i, "in/");
+            if (path) {
+              href = `https://www.linkedin.com/${path}`;
+              display = path;
+            }
+          }
+        } else if (code === "22" || libLow.includes("site internet")) {
+          label = "Site web";
+          icon = contactIcons.web;
+          href = isHttp ? raw : (/\./.test(raw) && !/\s/.test(raw) ? `https://${raw}` : null);
+          display = raw.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+        } else if (code === "23" || libLow.includes("sénateur")) {
+          label = "Fiche Sénat";
+          icon = contactIcons.web;
+          href = isHttp ? raw : (/\./.test(raw) && !/\s/.test(raw) ? `https://${raw}` : null);
+        } else if (isHttp) {
+          href = raw;
+        }
+
+        const valueHtml = href
+          ? `<a class="contact-value" href="${esc(href)}"${external ? ` target="_blank" rel="noopener"` : ""}>${esc(display)}</a>`
+          : `<span class="contact-value">${esc(display)}</span>`;
+        return `
+          <div class="contact-item">
+            <span class="contact-icon" aria-hidden="true">${icon}</span>
+            <div class="contact-body">
+              <span class="contact-label">${esc(label)}</span>
+              ${valueHtml}
+            </div>
+          </div>
+        `;
+      };
+
       const html = `
         <div class="card" style="margin-bottom:14px">
           <div class="depute-drawer-hero">
@@ -456,29 +607,54 @@
             <h3>Activité sur la ${leg}e législature</h3>
             <div class="meter-row">
               <span>Présence aux votes</span>
-              <div class="meter-track"><div class="meter-fill" style="width:${Math.min(100, stats.taux_participation || 0)}%"></div></div>
+              <div class="meter-track" style="--marker-color:${highlightColor}">
+                <div class="meter-fill" style="width:${Math.min(100, stats.taux_participation || 0)}%"></div>
+                ${typeof stats.moyenne_assemblee_participation === "number" ? `<span class="meter-marker meter-marker-assemblee" style="left:${Math.min(100, Math.max(0, stats.moyenne_assemblee_participation))}%" title="Moyenne Assemblée : ${fmtPct(stats.moyenne_assemblee_participation)}"></span>` : ""}
+                ${typeof stats.moyenne_groupe_participation === "number" ? `<span class="meter-marker meter-marker-groupe" style="left:${Math.min(100, Math.max(0, stats.moyenne_groupe_participation))}%" title="Moyenne ${esc(stats.groupe_abrev || "groupe")} : ${fmtPct(stats.moyenne_groupe_participation)}"></span>` : ""}
+              </div>
               <span class="meter-val">${fmtPct(stats.taux_participation)}</span>
             </div>
+            ${(typeof stats.moyenne_assemblee_participation === "number" || typeof stats.moyenne_groupe_participation === "number") ? `
+              <div class="meter-compare-legend">
+                ${typeof stats.moyenne_groupe_participation === "number" ? `<span class="meter-compare-item"><span class="meter-compare-swatch" style="background:${highlightColor}"></span>Moy. ${esc(stats.groupe_abrev || "groupe")} : <strong>${fmtPct(stats.moyenne_groupe_participation)}</strong></span>` : ""}
+                ${typeof stats.moyenne_assemblee_participation === "number" ? `<span class="meter-compare-item"><span class="meter-compare-swatch" style="background:#334155"></span>Moy. Assemblée : <strong>${fmtPct(stats.moyenne_assemblee_participation)}</strong></span>` : ""}
+              </div>
+            ` : ""}
             <div class="meter-row">
               <span>Loyauté au groupe</span>
               <div class="meter-track"><div class="meter-fill" style="width:${Math.min(100, stats.taux_loyaute || 0)}%;background:#0f766e"></div></div>
               <span class="meter-val">${fmtPct(stats.taux_loyaute)}</span>
             </div>
-            <div style="margin-top:12px">
-              ${renderVoteBar(stats.nb_pour, stats.nb_contre, stats.nb_abstention, stats.nb_non_votant, true)}
-            </div>
             <div class="grid-3" style="margin-top:14px">
               <div style="background:var(--bg);padding:10px;border-radius:9px">
                 <div class="kpi-value" style="font-size:1.3rem">${stats.nb_amendements || 0}</div>
                 <div class="kpi-label">Amendements (${stats.nb_amendements_adoptes || 0} adoptés)</div>
+                ${(typeof stats.moyenne_groupe_amendements === "number" || typeof stats.moyenne_assemblee_amendements === "number") ? `
+                  <div class="kpi-compare">
+                    ${typeof stats.moyenne_groupe_amendements === "number" ? `<span>Moy. ${esc(stats.groupe_abrev || "groupe")} : <strong>${fmtNum(stats.moyenne_groupe_amendements)}</strong></span>` : ""}
+                    ${typeof stats.moyenne_assemblee_amendements === "number" ? `<span>Moy. Assemblée : <strong>${fmtNum(stats.moyenne_assemblee_amendements)}</strong></span>` : ""}
+                  </div>
+                ` : ""}
               </div>
               <div style="background:var(--bg);padding:10px;border-radius:9px">
                 <div class="kpi-value" style="font-size:1.3rem">${(stats.nb_qg || 0) + (stats.nb_qe || 0) + (stats.nb_qosd || 0)}</div>
                 <div class="kpi-label">Questions (${stats.nb_qg || 0} orales, ${stats.nb_qe || 0} écrites)</div>
+                ${(typeof stats.moyenne_groupe_questions === "number" || typeof stats.moyenne_assemblee_questions === "number") ? `
+                  <div class="kpi-compare">
+                    ${typeof stats.moyenne_groupe_questions === "number" ? `<span>Moy. ${esc(stats.groupe_abrev || "groupe")} : <strong>${fmtNum(stats.moyenne_groupe_questions)}</strong></span>` : ""}
+                    ${typeof stats.moyenne_assemblee_questions === "number" ? `<span>Moy. Assemblée : <strong>${fmtNum(stats.moyenne_assemblee_questions)}</strong></span>` : ""}
+                  </div>
+                ` : ""}
               </div>
               <div style="background:var(--bg);padding:10px;border-radius:9px">
                 <div class="kpi-value" style="font-size:1.3rem">${stats.nb_interventions || 0}</div>
                 <div class="kpi-label">Prises de parole</div>
+                ${(typeof stats.moyenne_groupe_interventions === "number" || typeof stats.moyenne_assemblee_interventions === "number") ? `
+                  <div class="kpi-compare">
+                    ${typeof stats.moyenne_groupe_interventions === "number" ? `<span>Moy. ${esc(stats.groupe_abrev || "groupe")} : <strong>${fmtNum(stats.moyenne_groupe_interventions)}</strong></span>` : ""}
+                    ${typeof stats.moyenne_assemblee_interventions === "number" ? `<span>Moy. Assemblée : <strong>${fmtNum(stats.moyenne_assemblee_interventions)}</strong></span>` : ""}
+                  </div>
+                ` : ""}
               </div>
             </div>
           </div>
@@ -507,6 +683,21 @@
           ` : `<div class="depute-meta">Aucun vote enregistré sur cette législature.</div>`}
         </div>
 
+        ${commMandats.length ? `
+          <div class="card" style="margin-bottom:14px">
+            <h3>Commissions${commActuelles.length ? ` (${commActuelles.length} en cours)` : ""}</h3>
+            ${commActuelles.length
+              ? `<div>${commActuelles.map(renderCommItem).join("")}</div>`
+              : `<div class="depute-meta" style="margin-bottom:6px">Aucune commission actuellement en cours.</div>`}
+            ${commHistorique.length ? `
+              <details class="comm-history-toggle" ${commActuelles.length ? "" : "open"}>
+                <summary>Historique (${commHistorique.length} mandat${commHistorique.length > 1 ? "s" : ""} terminé${commHistorique.length > 1 ? "s" : ""})</summary>
+                <div style="margin-top:4px">${commHistorique.map(renderCommItem).join("")}</div>
+              </details>
+            ` : ""}
+          </div>
+        ` : ""}
+
         ${collabs.length ? `
           <div class="card" style="margin-bottom:14px">
             <h3>Collaborateurs parlementaires (${collabs.length})</h3>
@@ -519,12 +710,8 @@
         ${links.length ? `
           <div class="card">
             <h3>Contacts publics</h3>
-            <div style="display:flex;flex-direction:column;gap:6px;font-size:0.86rem">
-              ${links.slice(0, 8).map((a) => {
-                const val = a.val_elec || "";
-                const href = val.includes("@") ? `mailto:${val}` : (val.startsWith("http") ? val : null);
-                return `<div><strong>${esc(a.type_libelle || a.type_code)} :</strong> ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(val)}</a>` : esc(val)}</div>`;
-              }).join("")}
+            <div class="contact-list">
+              ${links.slice(0, 12).map(formatContactItem).join("")}
             </div>
           </div>
         ` : ""}
