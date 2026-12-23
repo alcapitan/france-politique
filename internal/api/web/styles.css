@@ -776,6 +776,10 @@ a:hover {
   white-space: nowrap;
   color: var(--ink);
 }
+.contact-value-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 a.contact-value {
   color: var(--accent);
   font-weight: 500;
@@ -876,6 +880,14 @@ a.contact-value {
 .depute-drawer-hero-info {
   flex: 1;
   min-width: 0;
+}
+.depute-drawer-name {
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.25;
+  margin-bottom: 6px;
 }
 .depute-person-cell {
   display: flex;

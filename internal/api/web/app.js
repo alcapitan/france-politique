@@ -422,7 +422,34 @@
       const gpMandat = mandats.find((m) => m.type_organe === "GP" && !m.date_fin) || mandats.find((m) => m.type_organe === "GP");
       const gpInfo = gpMandat ? groupes.find((g) => g.uid === gpMandat.organe_uid) : null;
       const highlightColor = gpInfo && gpInfo.couleur_associee ? safeColor(gpInfo.couleur_associee) : "#1d4ed8";
-      const links = adresses.filter((a) => a.val_elec);
+      const links = adresses.filter((a) => {
+        if (!a.val_elec) return false;
+        const code = String(a.type_code || "");
+        const libLow = (a.type_libelle || "").toLocaleLowerCase("fr");
+        if (code === "11" || libLow.includes("téléphone") || libLow.includes("telephone")) return false;
+        return true;
+      });
+      const postalAdresses = (() => {
+        const raw = adresses.filter((a) => a.adresse_text && a.adresse_text.trim());
+        const byPriority = (codes) => {
+          const seen = new Set();
+          const out = [];
+          for (const a of raw) {
+            if (!codes.includes(String(a.type_code || ""))) continue;
+            const text = a.adresse_text.trim().replace(/\s+/g, " ");
+            const key = text.toLocaleLowerCase("fr");
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ ...a, adresse_text: text });
+          }
+          return out;
+        };
+        const circo = byPriority(["2"]);
+        if (circo.length) return circo;
+        const paris = byPriority(["1"]);
+        if (paris.length) return paris;
+        return byPriority(["0"]);
+      })();
       const hasTerritoire = depMandat && depMandat.num_departement && depMandat.num_circo;
 
       const commTypeLabel = (t) => {
@@ -434,11 +461,56 @@
           default: return t || "Commission";
         }
       };
-      const commMandats = mandats.filter((m) =>
-        m.type_organe === "COMPER" || m.type_organe === "CNPS" || m.type_organe === "CNPE" || m.type_organe === "COMNL"
-      );
+      const MIN_COMM_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+      const commRoleRank = (role) => {
+        const r = (role || "").toLocaleLowerCase("fr").trim();
+        if (!r || r === "membre") return 0;
+        if (r.includes("vice-président") || r.includes("vice-president")) return 3;
+        if (r.includes("président") || r.includes("president")) return 4;
+        if (r.includes("rapporteur")) return 3;
+        if (r.includes("secrétaire") || r.includes("secretaire")) return 2;
+        return 1;
+      };
+      const commDatesOverlap = (a, b) => {
+        const aStart = a.date_debut ? new Date(a.date_debut).getTime() : -Infinity;
+        const aEnd = a.date_fin ? new Date(a.date_fin).getTime() : Infinity;
+        const bStart = b.date_debut ? new Date(b.date_debut).getTime() : -Infinity;
+        const bEnd = b.date_fin ? new Date(b.date_fin).getTime() : Infinity;
+        if (Number.isNaN(aStart) || Number.isNaN(aEnd) || Number.isNaN(bStart) || Number.isNaN(bEnd)) {
+          return false;
+        }
+        return aStart <= bEnd && bStart <= aEnd;
+      };
+      const commMandatsFiltered = mandats.filter((m) => {
+        if (m.type_organe !== "COMPER" && m.type_organe !== "CNPS" && m.type_organe !== "CNPE" && m.type_organe !== "COMNL") {
+          return false;
+        }
+        if (m.date_debut && m.date_fin) {
+          const start = new Date(m.date_debut).getTime();
+          const end = new Date(m.date_fin).getTime();
+          if (!Number.isNaN(start) && !Number.isNaN(end) && end - start < MIN_COMM_DURATION_MS) {
+            return false;
+          }
+        }
+        return true;
+      });
+      const commMandats = commMandatsFiltered.filter((m) => {
+        const myRank = commRoleRank(m.lib_qualite);
+        return !commMandatsFiltered.some((other) =>
+          other !== m &&
+          other.organe_uid === m.organe_uid &&
+          commDatesOverlap(m, other) &&
+          commRoleRank(other.lib_qualite) > myRank
+        );
+      });
       const commActuelles = commMandats.filter((m) => !m.date_fin);
       const commHistorique = commMandats.filter((m) => !!m.date_fin);
+      const commRoleBadgeClass = (role) => {
+        const r = (role || "").toLocaleLowerCase("fr");
+        if (r.includes("président") || r.includes("president") || r.includes("rapporteur")) return "badge-adopte";
+        if (r.includes("secrétaire") || r.includes("secretaire")) return "badge-abst";
+        return "badge-neutral";
+      };
       const renderCommItem = (m) => {
         const label = m.organe_libelle || m.organe_abrev || m.organe_uid;
         const dates = m.date_fin
@@ -449,8 +521,7 @@
             <div class="comm-title">${esc(label)}</div>
             <div class="meta-row">
               <span class="badge ${m.type_organe === "COMPER" ? "badge-blue" : "badge-neutral"}">${esc(commTypeLabel(m.type_organe))}</span>
-              ${m.lib_qualite ? `<span>${esc(m.lib_qualite)}</span>` : ""}
-              ${m.legislature ? `<span>${esc(m.legislature)}e lég.</span>` : ""}
+              ${m.lib_qualite ? `<span class="badge ${commRoleBadgeClass(m.lib_qualite)}">${esc(m.lib_qualite)}</span>` : ""}
               ${dates ? `<span>${esc(dates)}</span>` : ""}
             </div>
           </div>
@@ -466,6 +537,25 @@
         facebook: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9h3V5h-3a4 4 0 0 0-4 4v3H7v4h3v5h4v-5h3l1-4h-4V9a1 1 0 0 1 1-1Z"/></svg>`,
         instagram: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/></svg>`,
         linkedin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v5"/><path d="M8 8v.01"/><path d="M12 16v-5"/><path d="M12 13a2 2 0 0 1 4 0v3"/></svg>`,
+        address: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
+      };
+
+      const formatPostalAddress = (a) => {
+        const text = (a.adresse_text || "").trim();
+        const code = String(a.type_code || "");
+        const label = code === "2"
+          ? "Adresse (permanence en circonscription)"
+          : (code === "1" ? "Adresse (Paris / Île-de-France)" : "Adresse officielle");
+        const href = `https://www.openstreetmap.org/search?query=${encodeURIComponent(text)}`;
+        return `
+          <div class="contact-item">
+            <span class="contact-icon" aria-hidden="true">${contactIcons.address}</span>
+            <div class="contact-body">
+              <span class="contact-label">${esc(label)}</span>
+              <a class="contact-value contact-value-wrap" href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>
+            </div>
+          </div>
+        `;
       };
 
       const formatContactItem = (a) => {
@@ -571,26 +661,101 @@
         `;
       };
 
+      const contactDedupeKey = (a) => {
+        const raw = (a.val_elec || "").trim();
+        const code = String(a.type_code || "");
+        const libLow = (a.type_libelle || "").toLocaleLowerCase("fr");
+        if (code === "15" || libLow === "mèl" || libLow === "mel" || libLow === "mail" || (raw.includes("@") && !raw.startsWith("@") && !raw.includes("/"))) {
+          return `mail:${raw.toLocaleLowerCase("fr")}`;
+        }
+        if (code === "11" || libLow.includes("téléphone") || libLow.includes("telephone")) {
+          const digits = raw.replace(/[^\d+]/g, "").replace(/^(\+33|0033)/, "0");
+          return `tel:${digits || raw.toLocaleLowerCase("fr")}`;
+        }
+        if (code === "12" || libLow.includes("télécopie") || libLow.includes("fax")) {
+          const digits = raw.replace(/[^\d+]/g, "").replace(/^(\+33|0033)/, "0");
+          return `fax:${digits || raw.toLocaleLowerCase("fr")}`;
+        }
+        if (code === "24" || libLow.includes("twitter")) {
+          const h = raw.toLocaleLowerCase("fr")
+            .replace(/^https?:\/\/(www\.)?(twitter|x)\.com\//, "")
+            .replace(/^[@/]+/, "")
+            .replace(/\/+$/, "")
+            .replace(/\s+/g, "");
+          return `x:${h}`;
+        }
+        if (code === "25" || libLow.includes("facebook")) {
+          const p = raw.toLocaleLowerCase("fr")
+            .replace(/^https?:\/\/(www\.|m\.)?facebook\.com\//, "")
+            .replace(/^\/+/, "")
+            .replace(/\/+$/, "");
+          return `fb:${p}`;
+        }
+        if (code === "29" || libLow.includes("instagram")) {
+          const h = raw.toLocaleLowerCase("fr")
+            .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
+            .replace(/^[@/]+/, "")
+            .replace(/\/+$/, "")
+            .replace(/\s+/g, "");
+          return `ig:${h}`;
+        }
+        if (code === "30" || libLow.includes("linkedin")) {
+          const p = raw.toLocaleLowerCase("fr")
+            .replace(/^https?:\/\/([a-z]{2}\.)?(www\.)?linkedin\.com\//, "")
+            .replace(/^\/+/, "")
+            .replace(/^in\/@?/, "in/")
+            .replace(/\/+$/, "");
+          return `li:${p}`;
+        }
+        if (code === "22" || code === "23" || /^https?:\/\//i.test(raw)) {
+          const u = raw.toLocaleLowerCase("fr")
+            .replace(/^https?:\/\/(www\.)?/, "")
+            .replace(/\/+$/, "");
+          return `web:${u}`;
+        }
+        return `${code}:${raw.toLocaleLowerCase("fr")}`;
+      };
+      const uniqueLinks = (() => {
+        const byKey = new Map();
+        for (const a of links) {
+          const k = contactDedupeKey(a);
+          if (!byKey.has(k)) {
+            byKey.set(k, a);
+            continue;
+          }
+          // Prefer formatted phone numbers (with spaces/dots) over raw digits
+          if (k.startsWith("tel:") || k.startsWith("fax:")) {
+            const cur = (byKey.get(k).val_elec || "").trim();
+            const nxt = (a.val_elec || "").trim();
+            if (/^\d+$/.test(cur) && !/^\d+$/.test(nxt)) {
+              byKey.set(k, a);
+            }
+          }
+        }
+        return Array.from(byKey.values());
+      })();
+
       const html = `
         <div class="card" style="margin-bottom:14px">
           <div class="depute-drawer-hero">
             ${deputeAvatar(act.photo_url, act.prenom, act.nom, "lg")}
             <div class="depute-drawer-hero-info">
-              <div class="meta-row" style="margin-bottom:8px">
-                <span class="code-inline">${esc(act.uid)}</span>
-                ${gpMandat ? `<span class="group-badge">${esc(gpMandat.organe_abrev || gpMandat.organe_libelle || "Groupe")}</span>` : ""}
-                ${depMandat && depMandat.departement ? `<span>${esc(depMandat.departement)}${depMandat.num_circo ? ` (${esc(depMandat.num_circo)}e circo.)` : ""}</span>` : ""}
-                ${depMandat && !depMandat.date_fin ? `<span class="badge badge-adopte">En fonction</span>` : ""}
-              </div>
+              <div class="depute-drawer-name">${esc(fullName)}</div>
               <div class="depute-meta">
+                ${depMandat && depMandat.departement ? `<div><strong>Circonscription :</strong> ${esc(depMandat.departement)}${depMandat.num_circo ? ` (${esc(depMandat.num_circo)}e circo.)` : ""}</div>` : ""}
+                ${gpMandat ? `<div><strong>Groupe :</strong> <span class="group-dot" style="background:${highlightColor};margin-right:5px;vertical-align:middle"></span>${esc(gpMandat.organe_libelle || gpMandat.organe_abrev || "Groupe")}</div>` : ""}
                 ${act.profession ? `<div><strong>Profession :</strong> ${esc(act.profession)}</div>` : ""}
                 ${act.date_naissance ? `<div><strong>Naissance :</strong> ${fmtDate(act.date_naissance)}${act.ville_naissance ? ` à ${esc(act.ville_naissance)}` : ""}</div>` : ""}
-                ${depMandat && depMandat.place_hemicycle ? `<div><strong>Place dans l'hémicycle :</strong> n° ${esc(depMandat.place_hemicycle)}</div>` : ""}
+              </div>
+              <div class="meta-row" style="margin-top:8px">
+                ${depMandat && !depMandat.date_fin ? `<span class="badge badge-adopte">En fonction</span>` : ""}
               </div>
             </div>
           </div>
           <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
-            ${act.uri_hatvp ? `<a class="chip" href="${esc(act.uri_hatvp)}" target="_blank" rel="noopener">Déclaration HATVP ↗</a>` : ""}
+            ${act.uri_hatvp
+              ? `<a class="chip" href="${esc(act.uri_hatvp)}" target="_blank" rel="noopener">Déclaration HATVP ↗</a>`
+              : `<span class="chip" style="cursor:default;color:var(--ink-muted)">Déclaration HATVP non publiée</span>`}
             <button type="button" class="chip" data-open-api="get-acteur" data-api-uid="${esc(act.uid)}">Voir en JSON</button>
           </div>
         </div>
@@ -707,17 +872,18 @@
           </div>
         ` : ""}
 
-        ${links.length ? `
+        ${(uniqueLinks.length || postalAdresses.length) ? `
           <div class="card">
             <h3>Contacts publics</h3>
             <div class="contact-list">
-              ${links.slice(0, 12).map(formatContactItem).join("")}
+              ${postalAdresses.slice(0, 3).map(formatPostalAddress).join("")}
+              ${uniqueLinks.slice(0, 12).map(formatContactItem).join("")}
             </div>
           </div>
         ` : ""}
       `;
 
-      openDrawer("Fiche député", fullName, html);
+      openDrawer("", "Fiche député", html);
       if (hasTerritoire) {
         loadDeputeGeoCard(depMandat.num_departement, depMandat.num_circo, depMandat.departement, highlightColor);
       }
