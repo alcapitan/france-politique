@@ -16,8 +16,20 @@ func RegisterStats(api huma.API, q *sqlc.Queries) {
 		UID         string `path:"uid" example:"PA842105" doc:"Code d'identification du député (commence par 'PA', ex : PA842105 pour Raphaël Arnault). Trouvez-le sur /v0/deputes?q=Nom."`
 		Legislature int    `query:"legislature" default:"17" example:"17" doc:"Période de l'Assemblée sur laquelle calculer les statistiques (17 = Assemblée actuelle depuis 2024)."`
 	}
+	type DeputeStatsBody struct {
+		sqlc.GetDeputeStatsRow
+		GroupeAbrev                    string   `json:"groupe_abrev,omitempty" doc:"Sigle du groupe politique du député sur la législature."`
+		MoyenneGroupeParticipation     *float64 `json:"moyenne_groupe_participation,omitempty" doc:"Taux moyen de participation aux votes des députés du même groupe politique (%)."`
+		MoyenneAssembleeParticipation  *float64 `json:"moyenne_assemblee_participation,omitempty" doc:"Taux moyen de participation aux votes de l'ensemble de l'Assemblée nationale (%)."`
+		MoyenneGroupeAmendements       *float64 `json:"moyenne_groupe_amendements,omitempty" doc:"Nombre moyen d'amendements déposés par député du même groupe politique."`
+		MoyenneAssembleeAmendements    *float64 `json:"moyenne_assemblee_amendements,omitempty" doc:"Nombre moyen d'amendements déposés par député à l'Assemblée nationale."`
+		MoyenneGroupeQuestions         *float64 `json:"moyenne_groupe_questions,omitempty" doc:"Nombre moyen de questions posées par député du même groupe politique."`
+		MoyenneAssembleeQuestions      *float64 `json:"moyenne_assemblee_questions,omitempty" doc:"Nombre moyen de questions posées par député à l'Assemblée nationale."`
+		MoyenneGroupeInterventions     *float64 `json:"moyenne_groupe_interventions,omitempty" doc:"Nombre moyen de prises de parole par député du même groupe politique."`
+		MoyenneAssembleeInterventions  *float64 `json:"moyenne_assemblee_interventions,omitempty" doc:"Nombre moyen de prises de parole par député à l'Assemblée nationale."`
+	}
 	type DeputeStatsOutput struct {
-		Body sqlc.GetDeputeStatsRow
+		Body DeputeStatsBody
 	}
 	huma.Register(api, huma.Operation{
 		OperationID: "get-depute-stats",
@@ -27,14 +39,16 @@ func RegisterStats(api huma.API, q *sqlc.Queries) {
 		Description: `Retourne les indicateurs clés résumant l'activité d'un député sur une législature :
 
 - **` + "`taux_participation`" + `** : pourcentage des votes publics auxquels le député a participé.
+- **` + "`moyenne_groupe_participation`" + ` / ` + "`moyenne_assemblee_participation`" + `** : repères moyens du groupe politique et de l'Assemblée entière.
 - **` + "`taux_loyaute`" + `** : pourcentage des votes où le député a voté comme la majorité de son groupe politique.
 - **Décompte des votes** : nombre de ` + "`pour`" + `, ` + "`contre`" + `, ` + "`abstention`" + `, ` + "`non_votant`" + ` et votes par procuration (` + "`nb_delegation`" + `).
 - **Activité** : nombre d'amendements déposés et adoptés, de questions posées au gouvernement (` + "`QG`" + `, ` + "`QE`" + `, ` + "`QOSD`" + `) et de prises de parole en séance.`,
 		Tags: []string{"Statistiques"},
 	}, func(ctx context.Context, in *DeputeStatsInput) (*DeputeStatsOutput, error) {
+		leg := int16(in.Legislature)
 		row, err := q.GetDeputeStats(ctx, sqlc.GetDeputeStatsParams{
 			Uid:     in.UID,
-			Column2: int16(in.Legislature),
+			Column2: leg,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, huma.Error404NotFound("depute not found")
@@ -42,7 +56,46 @@ func RegisterStats(api huma.API, q *sqlc.Queries) {
 		if err != nil {
 			return nil, huma.Error500InternalServerError("database error", err)
 		}
-		return &DeputeStatsOutput{Body: row}, nil
+		body := DeputeStatsBody{GetDeputeStatsRow: row}
+		if moy, err := q.GetParticipationMoyennes(ctx, sqlc.GetParticipationMoyennesParams{
+			ActeurUid:   in.UID,
+			Legislature: &leg,
+		}); err == nil {
+			body.GroupeAbrev = moy.GroupeAbrev
+			if moy.MoyenneAssembleeParticipation >= 0 {
+				v := moy.MoyenneAssembleeParticipation
+				body.MoyenneAssembleeParticipation = &v
+			}
+			if moy.MoyenneGroupeParticipation >= 0 {
+				v := moy.MoyenneGroupeParticipation
+				body.MoyenneGroupeParticipation = &v
+			}
+			if moy.MoyenneAssembleeAmendements >= 0 {
+				v := moy.MoyenneAssembleeAmendements
+				body.MoyenneAssembleeAmendements = &v
+			}
+			if moy.MoyenneGroupeAmendements >= 0 {
+				v := moy.MoyenneGroupeAmendements
+				body.MoyenneGroupeAmendements = &v
+			}
+			if moy.MoyenneAssembleeQuestions >= 0 {
+				v := moy.MoyenneAssembleeQuestions
+				body.MoyenneAssembleeQuestions = &v
+			}
+			if moy.MoyenneGroupeQuestions >= 0 {
+				v := moy.MoyenneGroupeQuestions
+				body.MoyenneGroupeQuestions = &v
+			}
+			if moy.MoyenneAssembleeInterventions >= 0 {
+				v := moy.MoyenneAssembleeInterventions
+				body.MoyenneAssembleeInterventions = &v
+			}
+			if moy.MoyenneGroupeInterventions >= 0 {
+				v := moy.MoyenneGroupeInterventions
+				body.MoyenneGroupeInterventions = &v
+			}
+		}
+		return &DeputeStatsOutput{Body: body}, nil
 	})
 
 	type GroupeProxInput struct {
