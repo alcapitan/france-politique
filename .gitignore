@@ -1,0 +1,25 @@
+# Binaires compilés
+/bin/
+*.exe
+*.out
+*.test
+
+# Environnement & secrets
+.env
+.env.*
+!.env.example
+
+# Données & temporaires
+data/
+tmp/
+*.log
+coverage.*
+
+# Éditeurs / OS / Nix
+.direnv/
+result
+result-*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
