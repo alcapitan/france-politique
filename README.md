@@ -3,6 +3,7 @@
 API REST haute performance en **Go (Chi + Huma v2 / OpenAPI 3.1)** et **PostgreSQL 19 (`pgx` + `sqlc` + `goose`)** redistribuant les données brutes exhaustives de [data.assemblee-nationale.fr](https://data.assemblee-nationale.fr) ainsi que des indicateurs analytiques parlementaires pré-calculés (participation, loyauté, proximité entre groupes, activité).
 
 - **Production** : [https://france-politique.alcapitan.me](https://france-politique.alcapitan.me)
+- **Interface grand public & testeur API** : [https://france-politique.alcapitan.me/](https://france-politique.alcapitan.me/)
 - **Documentation interactive (OpenAPI 3.1)** : [https://france-politique.alcapitan.me/docs](https://france-politique.alcapitan.me/docs)
 - **Spec OpenAPI** : [https://france-politique.alcapitan.me/openapi.json](https://france-politique.alcapitan.me/openapi.json)
 
